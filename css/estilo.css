@@ -108,3 +108,5 @@ label.casilla{display:flex;gap:11px;align-items:flex-start;cursor:pointer}label.
 .hallados{display:grid;gap:8px}.hallado{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--oro2)}.hallado b{flex:1;min-width:120px}.contesta input[type=search]{width:100%;font:500 1.09rem Texto,sans-serif;color:var(--claro);background:var(--noche);border:1px solid var(--oro2);padding:10px 12px}
 .registro{list-style:none;margin:0;padding:0;display:grid}.registro li{padding:9px 0;border-bottom:1px solid #ffffff1f}.hilo>.registro .tenue,.hilo>.tenue,.hallado .tenue{color:var(--claro);opacity:.75}.hilo>.registro .enlace{color:inherit}
 .foro .hilo>h1{font-size:clamp(1.8rem,4vw,2.6rem)}
+.enlace-juego{display:grid;gap:10px;margin:22px 0;padding:18px 20px;border:1px solid #a98548;background:#fff3}.enlace-juego input{width:100%;max-width:260px;font:700 1.5rem Rotulo,serif;letter-spacing:.12em;color:var(--claro);background:var(--noche);border:1px solid var(--oro2);padding:8px 12px}
+.hoja a.boton,.tema a.boton{color:#fff;text-decoration:none}
