@@ -1,0 +1,63 @@
+import { $, avisar, base, conectada, el, entrar, fecha, numero, RAIZ, salir, servidor, sesion } from "./comun.js";
+import { DISCORD } from "./config.js";
+
+const TIPOS = { compra_paypal: "Compra", reembolso_paypal: "Reembolso", ajuste_admin: "Ajuste", gasto: "Tienda", codigo: "Código" };
+
+async function vueltaDePaypal(yo) {
+  const q = new URLSearchParams(location.search), estado = q.get("pago"), orden = q.get("token");
+  if (!estado) return;
+  if (estado === "cancelado") { history.replaceState(null, "", location.pathname); return avisar("Cancelaste el pago. No se cobró nada."); }
+  if (!yo) return avisar("Entra con el mismo Discord con el que compraste para confirmar el pago.");
+  history.replaceState(null, "", location.pathname);
+  avisar("Confirmando el pago con PayPal…");
+  try {
+    const r = await servidor("sombra-capturar-orden", { paypal_order_id: orden });
+    if (r.estado === "pendiente") avisar("PayPal está revisando el pago. Las monedas llegarán solas cuando lo apruebe.");
+    else avisar(`Pago confirmado. Ahora tienes ${numero(r.saldo)} Monedas de Sombra.`, "bien");
+  } catch (e) { avisar(e.message, "mal"); }
+}
+
+/** Compras que quedaron a medias porque se cerró la ventana. Preguntar no suma nada: decide el servidor. */
+async function pendientes(db, yo) {
+  const { data } = await db.from("ordenes_paypal").select("paypal_order_id").eq("usuario", yo.id).in("estado", ["creada", "pendiente"])
+    .not("paypal_order_id", "is", null).gte("creado", new Date(Date.now() - 30 * 864e5).toISOString()).limit(10);
+  let alguna = false;
+  for (const o of data ?? []) {
+    try { alguna = (await servidor("sombra-capturar-orden", { paypal_order_id: o.paypal_order_id })).estado === "acreditada" || alguna; } catch { /* nunca se pagó */ }
+  }
+  return alguna;
+}
+
+async function pintar(db, yo) {
+  const [{ data: p }, { data: cofre }, { data: mov }] = await Promise.all([
+    db.from("perfiles").select("nombre, avatar_url").eq("id", yo.id).maybeSingle(), db.rpc("mi_cofre"),
+    db.from("movimientos").select("cantidad, saldo_resultante, tipo, detalle, creado").eq("usuario", yo.id).order("creado", { ascending: false }).limit(50)]);
+  $("#nombre").textContent = p?.nombre ?? "Jugador";
+  if (p?.avatar_url?.startsWith("https://cdn.discordapp.com/")) $("#avatar").src = p.avatar_url;
+  $("#saldo").textContent = numero(cofre?.saldo ?? 0);
+  const cosas = [...(cofre?.propiedades ?? []).length ? [`${cofre.propiedades.length} artículos`] : [], ...Object.entries(cofre?.tokens ?? {}).map(([k, n]) => `${n} × token de ${k}`)];
+  $("#cosas").textContent = cosas.length ? cosas.join(" · ") : "Todavía no has comprado nada.";
+  $("#registro").replaceChildren(...(mov?.length ? mov.map((m) => el("tr", {}, el("td", {}, fecha(m.creado)), el("td", {}, `${TIPOS[m.tipo] ?? m.tipo}: ${m.detalle ?? ""}`),
+    el("td", { class: m.cantidad > 0 ? "mas" : "menos" }, (m.cantidad > 0 ? "+" : "−") + numero(Math.abs(m.cantidad))), el("td", {}, numero(m.saldo_resultante)))) : [el("tr", {}, el("td", { colspan: 4 }, "Sin movimientos."))]));
+}
+
+$("#entrar").addEventListener("click", entrar);
+$("#salir").addEventListener("click", salir);
+if (!conectada) {
+  $("#entrar").disabled = true;
+  avisar("Las cuentas se abrirán junto con la tienda.");
+} else {
+  const s = await sesion(), yo = s?.user;
+  await vueltaDePaypal(yo);
+  if (yo) {
+    let volver = null;
+    try { volver = sessionStorage.getItem("sombra-volver"); sessionStorage.removeItem("sombra-volver"); } catch { /* nada */ }
+    if (volver?.startsWith(new URL("tienda/", RAIZ).pathname)) location.replace(volver);
+    $("#fuera").hidden = true;
+    $("#dentro").hidden = false;
+    const db = await base();
+    await pintar(db, yo);
+    if (DISCORD && s.provider_token) servidor("discord-rol", { provider_token: s.provider_token }).catch(() => {});
+    if (await pendientes(db, yo)) { await pintar(db, yo); avisar("Confirmamos una compra que había quedado a medias.", "bien"); }
+  }
+}
