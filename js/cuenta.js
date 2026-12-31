@@ -76,12 +76,17 @@ if (!conectada) {
   if (yo) {
     let volver = null;
     try { volver = sessionStorage.getItem("sombra-volver"); sessionStorage.removeItem("sombra-volver"); } catch { /* nada */ }
-    if (volver?.startsWith(new URL("tienda/", RAIZ).pathname)) location.replace(volver);
+    if (["tienda/", "descargar/", "admin/"].some((r) => volver?.startsWith(new URL(r, RAIZ).pathname))) location.replace(volver);
     $("#fuera").hidden = true;
     $("#dentro").hidden = false;
     const db = await base();
     await pintar(db, yo);
     juego(db).catch(console.error);
+    db.rpc("mi_acceso").then(({ data: a }) => {
+      if (!a) return;
+      $("#acceso").textContent = a.clave ? `Key del juego: ${a.clave}` : a.acceso ? "" : "Tu cuenta todavía no tiene una key del juego.";
+      $("#panel").hidden = !a.admin;
+    });
     if (DISCORD && s.provider_token) servidor("discord-rol", { provider_token: s.provider_token }).catch(() => {});
     if (await pendientes(db, yo)) { await pintar(db, yo); avisar("Confirmamos una compra que había quedado a medias.", "bien"); }
   }

@@ -1,4 +1,4 @@
-import { ABIERTA, SUPABASE_URL, SUPABASE_CLAVE_PUBLICABLE, DESCARGA, DISCORD } from "./config.js";
+import { ABIERTA, SUPABASE_URL, SUPABASE_CLAVE_PUBLICABLE, DISCORD } from "./config.js";
 
 export const conectada = Boolean(ABIERTA && SUPABASE_URL && SUPABASE_CLAVE_PUBLICABLE);
 export const RAIZ = new URL("../", import.meta.url);
@@ -33,10 +33,11 @@ export async function sesion() {
   const db = await base();
   return db ? (await db.auth.getSession()).data.session : null;
 }
-export async function entrar() {
+/** volver: página de la web a la que se regresa después de Discord. */
+export async function entrar(volver) {
   const db = await base();
   if (!db) return false;
-  try { sessionStorage.setItem("sombra-volver", location.pathname); } catch { /* sin memoria: vuelve a Mi cuenta */ }
+  try { sessionStorage.setItem("sombra-volver", typeof volver === "string" ? new URL(volver, RAIZ).pathname : location.pathname); } catch { /* sin memoria: vuelve a Mi cuenta */ }
   await db.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: new URL("cuenta/", RAIZ).href, scopes: DISCORD ? "identify guilds.join" : "identify" } });
   return true;
 }
@@ -68,8 +69,4 @@ export function avisar(texto, tono = "") {
 }
 
 // Enlaces que dependen de config.js
-for (const b of document.querySelectorAll("[data-descarga]")) {
-  if (DESCARGA) b.href = DESCARGA;
-  else { b.removeAttribute("href"); b.setAttribute("aria-disabled", "true"); b.classList.add("leve"); b.textContent = "Descarga: muy pronto"; }
-}
 for (const b of document.querySelectorAll("[data-discord]")) { if (DISCORD) b.href = DISCORD; else b.hidden = true; }
